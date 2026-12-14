@@ -1,4 +1,4 @@
-# QRコード読み取り (QrTextScan) v1.1.0
+# QRコード読み取り (QrTextScan) v1.2.0
 
 QR コードを読み取るだけの、最小の Android アプリ。
 広告なし、ネットワーク通信なし。権限はカメラだけ。
@@ -24,8 +24,12 @@ QR コードを読み取るだけの、最小の Android アプリ。
      通知での許可、Android 9 ではパスワードをコピーして設定画面を開く
      ところまで。WEP 形式は非対応)
 4. 「ライトを点ける」でトーチライトを点灯できます (対応端末のみ)。
+5. 「画像から読み取る」で、スクショなどの画像ファイルの中の
+   QR コード / バーコードも読めます。
 
-読み取りは QR コードのみ対応です (バーコードは読みません)。
+対応形式は QR コード (白黒反転したものも可) と、JAN/EAN・UPC・
+Code128・Code39・ITF・Codabar のバーコードです。連絡先 QR コード
+(vCard / MECARD) の場合は「連絡先に追加」ボタンが出ます。
 履歴は保存されません。
 
 ## インストール手順
@@ -33,7 +37,7 @@ QR コードを読み取るだけの、最小の Android アプリ。
 APK は **debug 署名**です。Play ストア経由ではないので、サイドロードで
 入れます。
 
-1. `QrTextScan_v1.1.0.apk` を端末にコピーする。
+1. `QrTextScan_v1.2.0.apk` を端末にコピーする。
 2. 端末で APK を開いてインストールする。
    初回は「不明なアプリのインストール」を許可する必要がある。
 
@@ -89,6 +93,8 @@ build-tools;35.0.0)。手元配布の APK は上記の代替スクリプトで�
 - 回転処理と「開く」判定は JVM 上でテスト済み: 生成した QR 画像を
   90/180/270 度回転させても読み戻せること、URL・tel: は開ける判定に、
   通常テキストと Wi-Fi 形式は開けない判定になることを確認。
+- Wi-Fi / 連絡先の解析、白黒反転 QR、JAN バーコードの読み取りも
+  JVM 上でテスト済み。
 - **実機での動作確認は未実施**。カメラの向き・プレビューの歪み・
   読み取り速度は K40 / Galaxy A25 での実機確認が必要です。
 
@@ -102,6 +108,7 @@ build-tools;35.0.0)。手元配布の APK は上記の代替スクリプトで�
 | `app/src/main/java/jp/masamasa1029/qrtextscan/AspectRatioTextureView.java` | 縦横比を保つプレビュー表示 |
 | `app/src/main/java/jp/masamasa1029/qrtextscan/ScanGuideView.java` | 読み取り枠のガイド表示 |
 | `app/src/main/java/jp/masamasa1029/qrtextscan/WifiQrParser.java` | Wi-Fi QR コード文字列の解析 |
+| `app/src/main/java/jp/masamasa1029/qrtextscan/VCardParser.java` | 連絡先 QR コード (vCard / MECARD) の解析 |
 | `app/src/main/res/layout/activity_main.xml` | プレビュー・結果・ボタンのレイアウト |
 | `app/src/main/res/drawable/ic_launcher_*.xml` | 読み取り枠と QR 模様のベクターアイコン (PNG 不使用) |
 | `build-manual.sh` | Gradle を使わない代替ビルドスクリプト |

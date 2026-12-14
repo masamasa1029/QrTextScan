@@ -8,6 +8,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.net.Uri;
@@ -15,12 +17,17 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSuggestion;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.zxing.RGBLuminanceSource;
+
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.regex.Pattern;
 
@@ -51,6 +58,9 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     /** カメラ権限リクエストのコード。 */
     private static final int REQUEST_CAMERA_PERMISSION = 1;
 
+    /** 画像ファイル選択のリクエストコード。 */
+    private static final int REQUEST_PICK_IMAGE = 2;
+
     /**
      * 「開く」が使える形式かどうかの判定パターン。
      * http: や tel: のようなスキーム付きの文字列に一致する。
@@ -66,6 +76,7 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     private Button shareTextButton;
     private Button rescanButton;
     private Button torchButton;
+    private Button pickImageButton;
     private Button openSettingsButton;
 
     private QrScanner qrScanner;
@@ -75,6 +86,9 @@ public class MainActivity extends Activity implements QrScanner.Callback {
 
     /** Wi-Fi QR コードだった場合の解析結果。それ以外は null。 */
     private WifiQrParser.WifiConfig scannedWifiConfig;
+
+    /** 連絡先 QR コードだった場合の解析結果。それ以外は null。 */
+    private VCardParser.ContactInfo scannedContactInfo;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -100,6 +114,7 @@ public class MainActivity extends Activity implements QrScanner.Callback {
         shareTextButton = findViewById(R.id.button_share_text);
         rescanButton = findViewById(R.id.button_rescan);
         torchButton = findViewById(R.id.button_torch);
+        pickImageButton = findViewById(R.id.button_pick_image);
         openSettingsButton = findViewById(R.id.button_open_settings);
 
         openButton.setOnClickListener(view -> openScannedText());
@@ -107,6 +122,7 @@ public class MainActivity extends Activity implements QrScanner.Callback {
         shareTextButton.setOnClickListener(view -> shareScannedText());
         rescanButton.setOnClickListener(view -> rescan());
         torchButton.setOnClickListener(view -> toggleTorch());
+        pickImageButton.setOnClickListener(view -> pickImageFile());
         openSettingsButton.setOnClickListener(view -> openAppSettings());
 
         updateResultButtons();
@@ -172,6 +188,10 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     public void onQrDecoded(String decodedText) {
         scannedText = decodedText;
         scannedWifiConfig = WifiQrParser.parse(decodedText);
+        scannedContactInfo = VCardParser.parse(decodedText);
+        if (qrScanner != null) {
+            qrScanner.pauseScanning();
+        }
         resultTextView.setText(decodedText);
         statusTextView.setText(R.string.status_scanned);
         updateResultButtons();
@@ -188,9 +208,17 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     private void updateResultButtons() {
         boolean hasResult = (scannedText != null);
         boolean isWifiResult = (scannedWifiConfig != null);
-        // Wi-Fi QR コードのときは「開く」ボタンが接続ボタンになる。
-        openButton.setText(isWifiResult ? "Wi-Fiに接続" : getString(R.string.button_open));
-        openButton.setEnabled(hasResult && (isWifiResult || isOpenableText(scannedText)));
+        boolean isContactResult = (scannedContactInfo != null);
+        // Wi-Fi / 連絡先 QR コードのときは「開く」ボタンが専用ボタンになる。
+        if (isWifiResult) {
+            openButton.setText("Wi-Fiに接続");
+        } else if (isContactResult) {
+            openButton.setText("連絡先に追加");
+        } else {
+            openButton.setText(R.string.button_open);
+        }
+        openButton.setEnabled(hasResult
+                && (isWifiResult || isContactResult || isOpenableText(scannedText)));
         copyButton.setEnabled(hasResult);
         shareTextButton.setEnabled(hasResult);
         rescanButton.setEnabled(hasResult);
@@ -216,6 +244,10 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     private void openScannedText() {
         if (scannedWifiConfig != null) {
             connectToScannedWifi();
+            return;
+        }
+        if (scannedContactInfo != null) {
+            addScannedContact();
             return;
         }
         if (scannedText == null) {
@@ -300,6 +332,114 @@ public class MainActivity extends Activity implements QrScanner.Callback {
         }
     }
 
+    /**
+     * 読み取った連絡先を、連絡先アプリの新規登録画面へ渡す。
+     * 保存自体は連絡先アプリ側で行うため、連絡先の権限は不要。
+     */
+    private void addScannedContact() {
+        VCardParser.ContactInfo contactInfo = scannedContactInfo;
+        Intent insertIntent = new Intent(
+                Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI);
+        insertIntent.putExtra(ContactsContract.Intents.Insert.NAME, contactInfo.name);
+        if (!contactInfo.phoneNumber.isEmpty()) {
+            insertIntent.putExtra(
+                    ContactsContract.Intents.Insert.PHONE, contactInfo.phoneNumber);
+        }
+        if (!contactInfo.emailAddress.isEmpty()) {
+            insertIntent.putExtra(
+                    ContactsContract.Intents.Insert.EMAIL, contactInfo.emailAddress);
+        }
+        if (!contactInfo.organization.isEmpty()) {
+            insertIntent.putExtra(
+                    ContactsContract.Intents.Insert.COMPANY, contactInfo.organization);
+        }
+        if (!contactInfo.jobTitle.isEmpty()) {
+            insertIntent.putExtra(
+                    ContactsContract.Intents.Insert.JOB_TITLE, contactInfo.jobTitle);
+        }
+        if (!contactInfo.postalAddress.isEmpty()) {
+            insertIntent.putExtra(
+                    ContactsContract.Intents.Insert.POSTAL, contactInfo.postalAddress);
+        }
+        try {
+            startActivity(insertIntent);
+        } catch (ActivityNotFoundException exception) {
+            Toast.makeText(this, "連絡先アプリがありません", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** 画像ファイルを選ぶ画面を開く。 */
+    private void pickImageFile() {
+        Intent pickImageIntent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pickImageIntent.addCategory(Intent.CATEGORY_OPENABLE);
+        pickImageIntent.setType("image/*");
+        startActivityForResult(pickImageIntent, REQUEST_PICK_IMAGE);
+    }
+
+    /** 選ばれた画像ファイルを受け取り、QR コード / バーコードを読む。 */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent resultIntent) {
+        super.onActivityResult(requestCode, resultCode, resultIntent);
+        if (requestCode != REQUEST_PICK_IMAGE
+                || resultCode != RESULT_OK
+                || resultIntent == null
+                || resultIntent.getData() == null) {
+            return;
+        }
+        Uri imageUri = resultIntent.getData();
+        statusTextView.setText("画像を読み取っています");
+        // 大きい画像のデコードは時間がかかるため、別スレッドで行う。
+        new Thread(() -> {
+            String decodedText = decodeImageFile(imageUri);
+            resultTextView.post(() -> {
+                if (decodedText != null) {
+                    onQrDecoded(decodedText);
+                } else {
+                    statusTextView.setText("画像からQRコード・バーコードを読めませんでした");
+                }
+            });
+        }).start();
+    }
+
+    /**
+     * 画像ファイルから QR コード / バーコードを読み取る。
+     * 大きすぎる画像は長辺 2048 ピクセル程度まで縮小してから読む。
+     *
+     * @return 読めたテキスト。読めなければ null
+     */
+    private String decodeImageFile(Uri imageUri) {
+        try {
+            BitmapFactory.Options boundsOptions = new BitmapFactory.Options();
+            boundsOptions.inJustDecodeBounds = true;
+            try (InputStream boundsStream = getContentResolver().openInputStream(imageUri)) {
+                BitmapFactory.decodeStream(boundsStream, null, boundsOptions);
+            }
+            int sampleSize = 1;
+            while (Math.max(boundsOptions.outWidth, boundsOptions.outHeight)
+                    / (sampleSize * 2) >= 1024) {
+                sampleSize *= 2;
+            }
+            BitmapFactory.Options decodeOptions = new BitmapFactory.Options();
+            decodeOptions.inSampleSize = sampleSize;
+            Bitmap imageBitmap;
+            try (InputStream imageStream = getContentResolver().openInputStream(imageUri)) {
+                imageBitmap = BitmapFactory.decodeStream(imageStream, null, decodeOptions);
+            }
+            if (imageBitmap == null) {
+                return null;
+            }
+            int imageWidth = imageBitmap.getWidth();
+            int imageHeight = imageBitmap.getHeight();
+            int[] pixels = new int[imageWidth * imageHeight];
+            imageBitmap.getPixels(pixels, 0, imageWidth, 0, 0, imageWidth, imageHeight);
+            imageBitmap.recycle();
+            return QrScanner.decodeLuminanceSource(
+                    new RGBLuminanceSource(imageWidth, imageHeight, pixels));
+        } catch (IOException exception) {
+            return null;
+        }
+    }
+
     /** 読み取り結果をクリップボードへコピーする。 */
     private void copyScannedText() {
         if (scannedText == null) {
@@ -329,6 +469,7 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     private void rescan() {
         scannedText = null;
         scannedWifiConfig = null;
+        scannedContactInfo = null;
         resultTextView.setText(R.string.result_empty);
         statusTextView.setText(R.string.status_scanning);
         updateResultButtons();

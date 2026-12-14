@@ -20,18 +20,17 @@ import android.view.TextureView;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.BinaryBitmap;
-import com.google.zxing.ChecksumException;
 import com.google.zxing.DecodeHintType;
-import com.google.zxing.FormatException;
-import com.google.zxing.NotFoundException;
+import com.google.zxing.ReaderException;
+import com.google.zxing.LuminanceSource;
+import com.google.zxing.MultiFormatReader;
 import com.google.zxing.PlanarYUVLuminanceSource;
 import com.google.zxing.Result;
 import com.google.zxing.common.HybridBinarizer;
-import com.google.zxing.qrcode.QRCodeReader;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.List;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -48,7 +47,8 @@ import java.util.Map;
  *   <li>YUV: 明るさ (Y) と色差 (U/V) で表す画像形式。QR の読み取りには
  *       明るさだけあればよいので、Y の面だけを使う。</li>
  *   <li>ZXing: QR コードの生成・読み取りライブラリ。ここでは
- *       読み取り側 (QRCodeReader) を使う。</li>
+ *       読み取り側 (MultiFormatReader) を使い、QR コードと
+ *       1次元バーコードの両方を読む。</li>
  *   <li>センサー向き (SENSOR_ORIENTATION): カメラセンサーが物理的に
  *       何度回転して取り付けられているか。映像を正しい向きに直すのに使う。</li>
  * </ul>
@@ -73,8 +73,23 @@ public class QrScanner {
     /** フレームを読み取る間隔の下限 (ミリ秒)。負荷を抑えるため。 */
     private static final long DECODE_INTERVAL_MILLIS = 150;
 
-    /** 読み取りに使う中央部分の割合 (短い方の辺に対して)。 */
-    private static final double DECODE_CROP_RATIO = 0.75;
+    /** 読み取りに使う中央部分の割合 (横方向)。バーコードは横長なので広めに取る。 */
+    private static final double DECODE_CROP_WIDTH_RATIO = 0.9;
+
+    /** 読み取りに使う中央部分の割合 (縦方向)。 */
+    private static final double DECODE_CROP_HEIGHT_RATIO = 0.6;
+
+    /** 読み取る形式。QR コードと主な1次元バーコード。 */
+    private static final List<BarcodeFormat> SUPPORTED_FORMATS = Arrays.asList(
+            BarcodeFormat.QR_CODE,
+            BarcodeFormat.EAN_13,
+            BarcodeFormat.EAN_8,
+            BarcodeFormat.UPC_A,
+            BarcodeFormat.UPC_E,
+            BarcodeFormat.CODE_128,
+            BarcodeFormat.CODE_39,
+            BarcodeFormat.ITF,
+            BarcodeFormat.CODABAR);
 
     private final Context context;
     private final AspectRatioTextureView previewTextureView;
@@ -166,6 +181,11 @@ public class QrScanner {
     /** 読み取りを再開する (結果表示のあと「もう一度読み取る」用)。 */
     public void resumeScanning() {
         scanningEnabled = true;
+    }
+
+    /** 読み取りを止める (画像ファイルから読めたときなど)。 */
+    public void pauseScanning() {
+        scanningEnabled = false;
     }
 
     /** ライトが使える端末かどうか。 */
@@ -394,23 +414,33 @@ public class QrScanner {
         int uprightHeight = (rotationDegrees % 180 == 0) ? frameHeight : frameWidth;
 
         // 中央部分だけを切り取って読む (ガイド枠の範囲に合わせ、負荷も下げる)。
-        int cropSize = (int) (Math.min(uprightWidth, uprightHeight) * DECODE_CROP_RATIO);
-        int cropLeft = (uprightWidth - cropSize) / 2;
-        int cropTop = (uprightHeight - cropSize) / 2;
+        int cropWidth = (int) (uprightWidth * DECODE_CROP_WIDTH_RATIO);
+        int cropHeight = (int) (uprightHeight * DECODE_CROP_HEIGHT_RATIO);
+        int cropLeft = (uprightWidth - cropWidth) / 2;
+        int cropTop = (uprightHeight - cropHeight) / 2;
         PlanarYUVLuminanceSource luminanceSource = new PlanarYUVLuminanceSource(
                 uprightLuminanceBytes, uprightWidth, uprightHeight,
-                cropLeft, cropTop, cropSize, cropSize, false);
-        BinaryBitmap binaryBitmap = new BinaryBitmap(new HybridBinarizer(luminanceSource));
+                cropLeft, cropTop, cropWidth, cropHeight, false);
+        return decodeLuminanceSource(luminanceSource);
+    }
 
+    /**
+     * 明るさ情報から QR コード / バーコードの読み取りを試す。
+     * カメラフレームと画像ファイルの両方で使う共通処理。
+     * 白黒反転した QR コードも読めるよう ALSO_INVERTED を付ける。
+     *
+     * @return 読めたテキスト。読めなければ null
+     */
+    public static String decodeLuminanceSource(LuminanceSource luminanceSource) {
+        BinaryBitmap binaryBitmap = new BinaryBitmap(new HybridBinarizer(luminanceSource));
         Map<DecodeHintType, Object> decodeHints = new EnumMap<>(DecodeHintType.class);
-        decodeHints.put(DecodeHintType.POSSIBLE_FORMATS,
-                Collections.singletonList(BarcodeFormat.QR_CODE));
+        decodeHints.put(DecodeHintType.POSSIBLE_FORMATS, SUPPORTED_FORMATS);
         decodeHints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+        decodeHints.put(DecodeHintType.ALSO_INVERTED, Boolean.TRUE);
         try {
-            Result decodeResult = new QRCodeReader().decode(binaryBitmap, decodeHints);
+            Result decodeResult = new MultiFormatReader().decode(binaryBitmap, decodeHints);
             return decodeResult.getText();
-        } catch (NotFoundException | ChecksumException | FormatException exception) {
-            // このフレームでは読めなかっただけなので、次のフレームで再試行する。
+        } catch (ReaderException exception) {
             return null;
         }
     }

@@ -119,13 +119,19 @@
                 android:text="@string/button_torch_on" />
 
             <Button
-                android:id="@+id/button_open_settings"
+                android:id="@+id/button_pick_image"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="@string/button_open_settings"
-                android:visibility="gone" />
+                android:text="@string/button_pick_image" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/button_open_settings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/button_open_settings"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>
