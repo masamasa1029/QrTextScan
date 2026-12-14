@@ -1,0 +1,41 @@
+// アプリモジュールのビルド設定。
+// 依存は QR コード生成ライブラリ ZXing の core だけ。
+// 画面は Android 標準の Activity / View で作るので AppCompat は入れない。
+
+plugins {
+    id("com.android.application")
+}
+
+android {
+    // パッケージ名 (namespace) と、APK に入る applicationId は同じ値にする。
+    namespace = "jp.masamasa1029.qrtextscan"
+    compileSdk = 35
+    // AGP 8.7.2 の既定は 34.0.0 だが、入れた build-tools は 35.0.0 なので明示する。
+    buildToolsVersion = "35.0.0"
+
+    defaultConfig {
+        applicationId = "jp.masamasa1029.qrtextscan"
+        minSdk = 28
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            // 最小アプリなので、難読化やシュリンクはしない (素直に動く方を優先する)。
+            minifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // ZXing (ゼブラ・クロッシング): バーコード/QR コードの生成・読み取り
+    // ライブラリ。ここでは生成側の core だけを使う (読み取り機能は入れない)。
+    implementation("com.google.zxing:core:3.5.3")
+}

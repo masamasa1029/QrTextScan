@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      API 29 以降: 端末のダークモード設定に追従するテーマ。
+      DayNight には NoActionBar 版が無いので、アクションバーは
+      項目で消す。
+    -->
+    <style name="Theme.QrTextScan" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

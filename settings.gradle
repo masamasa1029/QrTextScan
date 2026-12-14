@@ -1,0 +1,21 @@
+// プロジェクト全体の設定ファイル。
+// 依存を取得するリポジトリと、含めるモジュールを宣言する。
+
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "QrTextScan"
+include(":app")

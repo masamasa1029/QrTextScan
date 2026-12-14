@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  アイコンの前景。読み取り枠の四隅 (緑) と QR コードの模様 (黒) を
+  ベクターで描く (PNG 不使用)。表示範囲は中央 27〜81 の正方形。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 読み取り枠の四隅 -->
+    <path
+        android:fillColor="#2E7D32"
+        android:pathData="M27,27h18v6h-12v12h-6z M63,27h18v18h-6v-12h-12z M27,63h6v12h12v6h-18z M75,63h6v18h-18v-6h12z" />
+
+    <!-- QR コードの位置検出パターン (外側の黒い四角) -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M39,39h12v12h-12z M57,39h12v12h-12z M39,57h12v12h-12z" />
+    <!-- QR コードの位置検出パターン (白い輪) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41,41h8v8h-8z M59,41h8v8h-8z M41,59h8v8h-8z" />
+    <!-- QR コードの位置検出パターン (中心の黒い四角) -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M43,43h4v4h-4z M61,43h4v4h-4z M43,61h4v4h-4z M57,57h5v5h-5z M64,64h5v5h-5z" />
+</vector>

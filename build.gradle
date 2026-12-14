@@ -1,0 +1,6 @@
+// ルートのビルドファイル。Android Gradle Plugin のバージョンだけを宣言する。
+// アプリ本体の設定は app/build.gradle にある。
+
+plugins {
+    id("com.android.application") version "8.7.2" apply false
+}

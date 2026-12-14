@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Android 標準テーマだけを使う (AppCompat 不使用)。
+      API 28 用はライトテーマ、API 29 以降は values-v29 側で
+      ダークモード対応の DayNight テーマに切り替わる。
+    -->
+    <style name="Theme.QrTextScan" parent="android:Theme.DeviceDefault.Light.NoActionBar" />
+</resources>

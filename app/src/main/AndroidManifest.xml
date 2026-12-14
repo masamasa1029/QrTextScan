@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  用語ガイド:
+  - uses-permission: アプリが要求する権限。カメラだけを要求する。
+  - uses-feature: 端末に必要なハードウェアの宣言。required="false" に
+    しておくと、カメラが無い端末でもインストール自体はできる
+    (その場合はアプリ内でその旨を表示する)。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- QR コードを撮影するためのカメラ権限だけを要求する -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.flash"
+        android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.QrTextScan">
+
+        <!-- メイン画面 (唯一の画面)。読み取り中は画面を回転させない -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

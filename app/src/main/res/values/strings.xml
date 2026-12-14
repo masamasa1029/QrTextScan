@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QRコード読み取り</string>
+    <string name="status_scanning">QRコードを枠の中に入れてください</string>
+    <string name="status_scanned">読み取りました</string>
+    <string name="result_empty">まだ読み取っていません</string>
+    <string name="button_open">開く</string>
+    <string name="button_copy">コピー</string>
+    <string name="button_share_text">テキストを共有</string>
+    <string name="button_rescan">もう一度読み取る</string>
+    <string name="button_torch_on">ライトを点ける</string>
+    <string name="button_torch_off">ライトを消す</string>
+    <string name="button_open_settings">設定を開く</string>
+    <string name="preview_content_description">カメラのプレビュー</string>
+</resources>

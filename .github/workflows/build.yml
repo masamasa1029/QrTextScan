@@ -1,0 +1,63 @@
+# GitHub Actions で APK をビルドするワークフロー。
+#
+# 起動方法: GitHub のリポジトリページで Actions タブ →
+# 「Build APK」→「Run workflow」ボタン。任意のタイミングで手動実行できる
+# (workflow_dispatch)。push では自動実行しない。
+#
+# 成果物: GitHub Releases に QrTextScan_v<バージョン>.apk (debug 署名) が
+# 添付され、zip を経由せず APK を直接ダウンロードできる。
+# (Actions の Artifacts は仕様上かならず zip になるため使わない)
+# 同じバージョンで再実行した場合は、既存リリースの APK を上書きする。
+
+name: Build APK
+
+on:
+  workflow_dispatch:
+
+# リリース作成と APK 添付に書き込み権限が要る。
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ソースを取得
+        uses: actions/checkout@v4
+
+      - name: JDK 17 をセットアップ
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # ubuntu-latest には Android SDK が最初から入っている。
+      - name: Gradle でデバッグ APK をビルド
+        run: ./gradlew assembleDebug
+
+      - name: APK にバージョン付きの名前を付ける
+        id: rename
+        run: |
+          version_name=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle)
+          apk_name="QrTextScan_v${version_name}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk_name"
+          echo "apk_name=$apk_name" >> "$GITHUB_OUTPUT"
+          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
+
+      # Artifacts だと zip 化されてしまうので、Releases に直接添付する。
+      # gh コマンドはランナーに最初から入っている。
+      - name: APK を GitHub Releases に添付
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_NAME: ${{ steps.rename.outputs.apk_name }}
+          VERSION_NAME: ${{ steps.rename.outputs.version_name }}
+        run: |
+          tag_name="v${VERSION_NAME}"
+          if gh release view "$tag_name" > /dev/null 2>&1; then
+            gh release upload "$tag_name" "$APK_NAME" --clobber
+          else
+            gh release create "$tag_name" "$APK_NAME" \
+              --title "QrTextScan ${tag_name}" \
+              --notes "QRコードを読み取るAndroidアプリ ${tag_name} (debug署名)"
+          fi
