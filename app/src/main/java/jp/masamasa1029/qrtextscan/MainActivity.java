@@ -11,6 +11,9 @@ import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.net.wifi.WifiNetworkSuggestion;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
@@ -18,6 +21,7 @@ import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.regex.Pattern;
 
 /**
@@ -68,6 +72,9 @@ public class MainActivity extends Activity implements QrScanner.Callback {
 
     /** 読み取り結果のテキスト。まだ読めていなければ null。 */
     private String scannedText;
+
+    /** Wi-Fi QR コードだった場合の解析結果。それ以外は null。 */
+    private WifiQrParser.WifiConfig scannedWifiConfig;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -164,6 +171,7 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     @Override
     public void onQrDecoded(String decodedText) {
         scannedText = decodedText;
+        scannedWifiConfig = WifiQrParser.parse(decodedText);
         resultTextView.setText(decodedText);
         statusTextView.setText(R.string.status_scanned);
         updateResultButtons();
@@ -179,7 +187,10 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     /** 結果ボタンの有効/無効を、読み取り状態に合わせる。 */
     private void updateResultButtons() {
         boolean hasResult = (scannedText != null);
-        openButton.setEnabled(hasResult && isOpenableText(scannedText));
+        boolean isWifiResult = (scannedWifiConfig != null);
+        // Wi-Fi QR コードのときは「開く」ボタンが接続ボタンになる。
+        openButton.setText(isWifiResult ? "Wi-Fiに接続" : getString(R.string.button_open));
+        openButton.setEnabled(hasResult && (isWifiResult || isOpenableText(scannedText)));
         copyButton.setEnabled(hasResult);
         shareTextButton.setEnabled(hasResult);
         rescanButton.setEnabled(hasResult);
@@ -203,6 +214,10 @@ public class MainActivity extends Activity implements QrScanner.Callback {
 
     /** 読み取り結果を開く (ブラウザや対応アプリを起動する)。 */
     private void openScannedText() {
+        if (scannedWifiConfig != null) {
+            connectToScannedWifi();
+            return;
+        }
         if (scannedText == null) {
             return;
         }
@@ -211,6 +226,77 @@ public class MainActivity extends Activity implements QrScanner.Callback {
             startActivity(viewIntent);
         } catch (ActivityNotFoundException exception) {
             Toast.makeText(this, "開けるアプリがありません", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * 読み取った Wi-Fi ネットワークへの接続をシステムに依頼する。
+     * Android 10 以降はシステムの接続確認画面が出て、許可すると
+     * 保存・接続される。Android 9 ではパスワードをコピーして
+     * Wi-Fi 設定画面を開くところまでを行う。
+     */
+    private void connectToScannedWifi() {
+        WifiQrParser.WifiConfig wifiConfig = scannedWifiConfig;
+        if (wifiConfig.securityType.equals("WEP")) {
+            Toast.makeText(this, "WEP形式には対応していません", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiNetworkSuggestion.Builder suggestionBuilder =
+                    new WifiNetworkSuggestion.Builder().setSsid(wifiConfig.ssid);
+            if (!wifiConfig.isOpenNetwork()) {
+                if (wifiConfig.securityType.contains("WPA3")
+                        || wifiConfig.securityType.contains("SAE")) {
+                    suggestionBuilder.setWpa3Passphrase(wifiConfig.password);
+                } else {
+                    suggestionBuilder.setWpa2Passphrase(wifiConfig.password);
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wifiConfig.hiddenSsid) {
+                suggestionBuilder.setIsHiddenSsid(true);
+            }
+            ArrayList<WifiNetworkSuggestion> suggestionList = new ArrayList<>();
+            suggestionList.add(suggestionBuilder.build());
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // Android 11 以降: システムの「ネットワークを追加」画面を開く。
+                Intent addNetworksIntent = new Intent(Settings.ACTION_WIFI_ADD_NETWORKS);
+                addNetworksIntent.putParcelableArrayListExtra(
+                        Settings.EXTRA_WIFI_NETWORK_LIST, suggestionList);
+                try {
+                    startActivity(addNetworksIntent);
+                } catch (ActivityNotFoundException exception) {
+                    Toast.makeText(this, "Wi-Fi設定画面を開けませんでした",
+                            Toast.LENGTH_SHORT).show();
+                }
+            } else {
+                // Android 10: 接続候補として提案し、システムの通知で許可してもらう。
+                WifiManager wifiManager =
+                        (WifiManager) getApplicationContext()
+                                .getSystemService(Context.WIFI_SERVICE);
+                int status = (wifiManager == null)
+                        ? WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_INTERNAL
+                        : wifiManager.addNetworkSuggestions(suggestionList);
+                if (status == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
+                    Toast.makeText(this, "通知から接続を許可してください",
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, "接続候補の登録に失敗しました",
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        } else {
+            // Android 9: パスワードをコピーして Wi-Fi 設定画面を開く。
+            if (!wifiConfig.password.isEmpty()) {
+                ClipboardManager clipboardManager =
+                        (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboardManager != null) {
+                    clipboardManager.setPrimaryClip(
+                            ClipData.newPlainText("Wi-Fiパスワード", wifiConfig.password));
+                }
+                Toast.makeText(this, "パスワードをコピーしました", Toast.LENGTH_SHORT).show();
+            }
+            startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
         }
     }
 
@@ -242,6 +328,7 @@ public class MainActivity extends Activity implements QrScanner.Callback {
     /** 結果を消して、もう一度読み取りを始める。 */
     private void rescan() {
         scannedText = null;
+        scannedWifiConfig = null;
         resultTextView.setText(R.string.result_empty);
         statusTextView.setText(R.string.status_scanning);
         updateResultButtons();

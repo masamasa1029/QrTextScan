@@ -1,4 +1,4 @@
-# QRコード読み取り (QrTextScan) v1.0.0
+# QRコード読み取り (QrTextScan) v1.1.0
 
 QR コードを読み取るだけの、最小の Android アプリ。
 広告なし、ネットワーク通信なし。権限はカメラだけ。
@@ -19,6 +19,10 @@ QR コードを読み取るだけの、最小の Android アプリ。
    - 「コピー」: クリップボードへコピー
    - 「テキストを共有」: 他のアプリへテキストを送る
    - 「もう一度読み取る」: 結果を消して読み取りに戻る
+   - Wi-Fi 接続用 QR コードの場合は「開く」が「Wi-Fiに接続」になり、
+     システムの接続確認画面が出ます (Android 11 以降。Android 10 では
+     通知での許可、Android 9 ではパスワードをコピーして設定画面を開く
+     ところまで。WEP 形式は非対応)
 4. 「ライトを点ける」でトーチライトを点灯できます (対応端末のみ)。
 
 読み取りは QR コードのみ対応です (バーコードは読みません)。
@@ -29,7 +33,7 @@ QR コードを読み取るだけの、最小の Android アプリ。
 APK は **debug 署名**です。Play ストア経由ではないので、サイドロードで
 入れます。
 
-1. `QrTextScan_v1.0.0.apk` を端末にコピーする。
+1. `QrTextScan_v1.1.0.apk` を端末にコピーする。
 2. 端末で APK を開いてインストールする。
    初回は「不明なアプリのインストール」を許可する必要がある。
 
@@ -97,6 +101,7 @@ build-tools;35.0.0)。手元配布の APK は上記の代替スクリプトで�
 | `app/src/main/java/jp/masamasa1029/qrtextscan/QrScanner.java` | Camera2 での撮影と ZXing での読み取り |
 | `app/src/main/java/jp/masamasa1029/qrtextscan/AspectRatioTextureView.java` | 縦横比を保つプレビュー表示 |
 | `app/src/main/java/jp/masamasa1029/qrtextscan/ScanGuideView.java` | 読み取り枠のガイド表示 |
+| `app/src/main/java/jp/masamasa1029/qrtextscan/WifiQrParser.java` | Wi-Fi QR コード文字列の解析 |
 | `app/src/main/res/layout/activity_main.xml` | プレビュー・結果・ボタンのレイアウト |
 | `app/src/main/res/drawable/ic_launcher_*.xml` | 読み取り枠と QR 模様のベクターアイコン (PNG 不使用) |
 | `build-manual.sh` | Gradle を使わない代替ビルドスクリプト |

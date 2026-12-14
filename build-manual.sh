@@ -25,8 +25,8 @@
 set -eu
 
 # --- 設定 (app/build.gradle と揃えること) ---
-version_name="1.0.0"
-version_code="1"
+version_name="1.1.0"
+version_code="2"
 min_sdk_version="28"
 target_sdk_version="35"
 zxing_version="3.5.3"
@@ -105,7 +105,8 @@ sed 's|<manifest |<manifest package="jp.masamasa1029.qrtextscan" |' \
     "$project_dir/app/src/main/java/jp/masamasa1029/qrtextscan/MainActivity.java" \
     "$project_dir/app/src/main/java/jp/masamasa1029/qrtextscan/QrScanner.java" \
     "$project_dir/app/src/main/java/jp/masamasa1029/qrtextscan/AspectRatioTextureView.java" \
-    "$project_dir/app/src/main/java/jp/masamasa1029/qrtextscan/ScanGuideView.java"
+    "$project_dir/app/src/main/java/jp/masamasa1029/qrtextscan/ScanGuideView.java" \
+    "$project_dir/app/src/main/java/jp/masamasa1029/qrtextscan/WifiQrParser.java"
 
 # --- .class と ZXing を classes.dex に変換する ---
 # shellcheck disable=SC2046
