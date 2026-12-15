@@ -39,6 +39,23 @@
             </intent-filter>
         </activity>
 
+        <!--
+          クイック設定タイル。ユーザーがパネルの編集画面から追加すると、
+          タップでメイン画面を起動できる。exported="true" と
+          BIND_QUICK_SETTINGS_TILE 権限の組み合わせが、システムだけが
+          このサービスに接続できる形になる。
+        -->
+        <service
+            android:name=".QrTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_qr"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>
