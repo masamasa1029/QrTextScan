@@ -25,8 +25,8 @@
 set -eu
 
 # --- 設定 (app/build.gradle と揃えること) ---
-version_name="1.3.0"
-version_code="4"
+version_name="1.3.1"
+version_code="5"
 min_sdk_version="28"
 target_sdk_version="35"
 zxing_version="3.5.3"
@@ -124,22 +124,38 @@ cp "$work_dir/unsigned.apk" "$work_dir/with-dex.apk"
 "$build_tools_dir/zipalign" -p -f 4 \
     "$work_dir/with-dex.apk" "$work_dir/aligned.apk"
 
-# --- debug 署名する (鍵が無ければ標準の場所に作る) ---
-debug_keystore="$HOME/.android/debug.keystore"
-if [ ! -f "$debug_keystore" ]; then
-    mkdir -p "$HOME/.android"
-    "$keytool_command" -genkeypair \
-        -keystore "$debug_keystore" \
-        -storepass android -keypass android \
-        -alias androiddebugkey \
-        -dname "CN=Android Debug,O=Android,C=US" \
-        -keyalg RSA -keysize 2048 -validity 10000
+# --- 署名する ---
+# 固定の署名鍵 (~/workspace/signing/) があればそれを使う。
+# GitHub Actions 側も Secrets 経由で同じ鍵を使うので、どちらの
+# 経路でビルドした APK でも更新インストールできる。
+# 鍵が無い環境では標準の debug 鍵を作って署名する。
+fixed_keystore="$HOME/workspace/signing/masamasa1029.jks"
+fixed_keystore_password_file="$HOME/workspace/signing/keystore-password.txt"
+if [ -f "$fixed_keystore" ] && [ -f "$fixed_keystore_password_file" ]; then
+    "$build_tools_dir/apksigner" sign \
+        --ks "$fixed_keystore" \
+        --ks-key-alias masamasa1029 \
+        --ks-pass "file:$fixed_keystore_password_file" \
+        --key-pass "file:$fixed_keystore_password_file" \
+        --out "$output_apk" \
+        "$work_dir/aligned.apk"
+else
+    debug_keystore="$HOME/.android/debug.keystore"
+    if [ ! -f "$debug_keystore" ]; then
+        mkdir -p "$HOME/.android"
+        "$keytool_command" -genkeypair \
+            -keystore "$debug_keystore" \
+            -storepass android -keypass android \
+            -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+    fi
+    "$build_tools_dir/apksigner" sign \
+        --ks "$debug_keystore" \
+        --ks-pass pass:android --key-pass pass:android \
+        --out "$output_apk" \
+        "$work_dir/aligned.apk"
 fi
-"$build_tools_dir/apksigner" sign \
-    --ks "$debug_keystore" \
-    --ks-pass pass:android --key-pass pass:android \
-    --out "$output_apk" \
-    "$work_dir/aligned.apk"
 
 # --- 署名と中身を確認する ---
 "$build_tools_dir/apksigner" verify --verbose "$output_apk"

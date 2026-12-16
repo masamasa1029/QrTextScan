@@ -17,11 +17,33 @@ android {
         applicationId = "jp.masamasa1029.qrtextscan"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
+    }
+
+    // 固定の署名鍵。環境変数が渡されたときだけ有効になる。
+    // GitHub Actions では Secrets から復元した鍵を、みおの VM では
+    // ~/workspace/signing/ の鍵を使う。どちらも同じ鍵なので、
+    // どちらの経路でビルドした APK でも更新インストールできる。
+    // 環境変数が無い環境 (鍵を持っていない人のローカルビルド) では
+    // 通常の debug 鍵で署名される。
+    signingConfigs {
+        if (System.getenv("SIGNING_KEYSTORE_PATH")) {
+            create("fixed") {
+                storeFile = file(System.getenv("SIGNING_KEYSTORE_PATH"))
+                storePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (System.getenv("SIGNING_KEYSTORE_PATH")) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
+        }
         release {
             // 最小アプリなので、難読化やシュリンクはしない (素直に動く方を優先する)。
             minifyEnabled = false

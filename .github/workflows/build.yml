@@ -4,7 +4,7 @@
 # 「Build APK」→「Run workflow」ボタン。任意のタイミングで手動実行できる
 # (workflow_dispatch)。push では自動実行しない。
 #
-# 成果物: GitHub Releases に QrTextScan_v<バージョン>.apk (debug 署名) が
+# 成果物: GitHub Releases に QrTextScan_v<バージョン>.apk (固定の署名鍵で署名) が
 # 添付され、zip を経由せず APK を直接ダウンロードできる。
 # (Actions の Artifacts は仕様上かならず zip になるため使わない)
 # 同じバージョンで再実行した場合は、既存リリースの APK を上書きする。
@@ -32,8 +32,23 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      # 署名鍵を Secrets から復元する。毎回同じ鍵で署名することで、
+      # 前のバージョンへ更新インストールできるようにする
+      # (鍵を指定しないと実行環境ごとに debug 鍵が作り直され、
+      #  署名が変わって上書きインストールできなくなる)。
+      - name: 署名鍵を復元
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing.jks"
+
       # ubuntu-latest には Android SDK が最初から入っている。
-      - name: Gradle でデバッグ APK をビルド
+      - name: Gradle で APK をビルド
+        env:
+          SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/signing.jks
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew assembleDebug
 
       - name: APK にバージョン付きの名前を付ける
@@ -59,5 +74,5 @@ jobs:
           else
             gh release create "$tag_name" "$APK_NAME" \
               --title "QrTextScan ${tag_name}" \
-              --notes "QRコードを読み取るAndroidアプリ ${tag_name} (debug署名)"
+              --notes "QRコードを読み取るAndroidアプリ ${tag_name} (固定の署名鍵で署名)"
           fi

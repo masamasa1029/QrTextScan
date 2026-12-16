@@ -1,4 +1,4 @@
-# QRコード読み取り (QrTextScan) v1.3.0
+# QRコード読み取り (QrTextScan) v1.3.1
 
 QR コードを読み取るだけの、最小の Android アプリ。
 広告なし、ネットワーク通信なし。権限はカメラだけ。
@@ -36,16 +36,18 @@ Code128・Code39・ITF・Codabar のバーコードです。連絡先 QR コー�
 
 ## インストール手順
 
-APK は **debug 署名**です。Play ストア経由ではないので、サイドロードで
+APK は固定の署名鍵で署名されています (VM ビルドと
+GitHub Actions ビルドで同じ鍵を使うため、更新インストールできます)。Play ストア経由ではないので、サイドロードで
 入れます。
 
-1. `QrTextScan_v1.3.0.apk` を端末にコピーする。
+1. `QrTextScan_v1.3.1.apk` を端末にコピーする。
 2. 端末で APK を開いてインストールする。
    初回は「不明なアプリのインストール」を許可する必要がある。
 
 ## 注意事項
 
-- この APK は debug 署名です。正式なリリース署名ではありません。
+- この APK は自分用の固定鍵で署名されています。Play ストア向けの
+  正式なリリース署名ではありません。
   自分用の端末に入れる分には問題ありませんが、Play ストアへの公開や
   他人への配布には使わないでください。
 - カメラ権限を拒否すると読み取れません。その場合は画面の
@@ -80,7 +82,7 @@ aapt2 / javac / d8 / zipalign / apksigner で組み立てます。
 ```sh
 cd QrTextScan
 ./build-manual.sh
-# 成果物: QrTextScan_v<バージョン>.apk (debug 署名、鍵は ~/.android/debug.keystore)
+# 成果物: QrTextScan_v<バージョン>.apk (固定鍵で署名、鍵は ~/workspace/signing/ にある場合)
 ```
 
 ビルド環境: OpenJDK 17.0.21.1、Gradle 8.11、
