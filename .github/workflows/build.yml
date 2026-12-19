@@ -8,11 +8,21 @@
 # 添付され、zip を経由せず APK を直接ダウンロードできる。
 # (Actions の Artifacts は仕様上かならず zip になるため使わない)
 # 同じバージョンで再実行した場合は、既存リリースの APK を上書きする。
+#
+# リリースノートの「変更点」は、前回タグ以降のコミット件名から
+# 自動生成する。実行時に入力欄 release_notes へ書いた場合は、
+# その内容が変更点として使われる。再実行時もノートは更新される。
 
 name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_notes:
+        description: "変更点 (空欄なら前回タグ以降のコミット件名から自動生成)"
+        required: false
+        type: string
+        default: ""
 
 # リリース作成と APK 添付に書き込み権限が要る。
 permissions:
@@ -22,8 +32,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # 変更点の自動生成にタグと履歴が要るため、全履歴を取得する。
       - name: ソースを取得
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: JDK 17 をセットアップ
         uses: actions/setup-java@v4
@@ -67,12 +80,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APK_NAME: ${{ steps.rename.outputs.apk_name }}
           VERSION_NAME: ${{ steps.rename.outputs.version_name }}
+          RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
         run: |
           tag_name="v${VERSION_NAME}"
+          # リリースノートを作る。変更点は入力があればそれを使い、
+          # 無ければ前回タグ以降のコミット件名を箇条書きにする。
+          # 入力は環境変数経由で受け取り、スクリプトへ直接埋め込まない。
+          if [ -n "$(printf '%s' "$RELEASE_NOTES_INPUT" | tr -d '[:space:]')" ]; then
+            changes="$RELEASE_NOTES_INPUT"
+          else
+            previous_tag=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$tag_name" | head -n 1 || true)
+            if [ -n "$previous_tag" ]; then
+              range="$previous_tag..HEAD"
+            else
+              range="HEAD"
+            fi
+            # 件名のバージョン表記 (先頭の「vX.Y.Z:」と末尾の「(vX.Y.Z)」) は
+            # ノートでは重複するので外す。
+            changes=$(git log --reverse --pretty=format:'- %s' "$range" | sed -E -e 's/^- v[0-9]+\.[0-9]+\.[0-9]+: /- /' -e 's/ \(v[0-9]+\.[0-9]+\.[0-9]+\)$//')
+            if [ -z "$changes" ]; then
+              changes="- 変更なし (再ビルド)"
+            fi
+          fi
+          {
+            echo "QRコードを読み取るAndroidアプリ ${tag_name} です (固定の署名鍵で署名)。"
+            echo
+            echo "## 変更点"
+            echo
+            printf '%s\n' "$changes"
+          } > release-notes.md
+          cat release-notes.md
           if gh release view "$tag_name" > /dev/null 2>&1; then
+            # 再実行時は APK の上書きに加えて、ノートも最新化する。
             gh release upload "$tag_name" "$APK_NAME" --clobber
+            gh release edit "$tag_name" --notes-file release-notes.md
           else
             gh release create "$tag_name" "$APK_NAME" \
               --title "QrTextScan ${tag_name}" \
-              --notes "QRコードを読み取るAndroidアプリ ${tag_name} (固定の署名鍵で署名)"
+              --notes-file release-notes.md
           fi
