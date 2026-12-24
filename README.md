@@ -36,20 +36,20 @@ Code128・Code39・ITF・Codabar のバーコードです。連絡先 QR コー�
 
 ## インストール手順
 
-APK は固定の署名鍵で署名されています (VM ビルドと
-GitHub Actions ビルドで同じ鍵を使うため、更新インストールできます)。Play ストア経由ではないので、サイドロードで
-入れます。
+APK は [Releases](https://github.com/masamasa1029/QrTextScan/releases) から
+ダウンロードできます。固定の署名鍵で署名されているため、更新インストール
+できます。Play ストア経由ではないので、サイドロードで入れます。
 
-1. `QrTextScan_v1.3.1.apk` を端末にコピーする。
+1. Releases から `QrTextScan_v1.3.1.apk` をダウンロードして端末にコピーする。
 2. 端末で APK を開いてインストールする。
    初回は「不明なアプリのインストール」を許可する必要がある。
 
 ## 注意事項
 
-- この APK は自分用の固定鍵で署名されています。Play ストア向けの
-  正式なリリース署名ではありません。
-  自分用の端末に入れる分には問題ありませんが、Play ストアへの公開や
-  他人への配布には使わないでください。
+- Releases の APK は作者の固定鍵で署名されています。Play ストア経由の
+  配布ではないため、インストール時に警告が出る場合があります。
+  自分でビルドして配布する場合は、自分の署名鍵を使ってください
+  (署名が違う APK は更新インストールできません)。
 - カメラ権限を拒否すると読み取れません。その場合は画面の
   「設定を開く」から許可してください。
 
@@ -74,21 +74,20 @@ cd QrTextScan
 # 成果物: app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Java の HTTP クライアントがプロキシ経由で依存を取得できない環境
-(みおの VM など) では、Android SDK のツールだけで作る代替スクリプトが
+Java の HTTP クライアントがプロキシ経由で依存を取得できない環境では、
+Android SDK のツールだけで作る代替スクリプトが
 あります。ZXing core の jar を curl で取得し、SHA-1 を照合してから
 aapt2 / javac / d8 / zipalign / apksigner で組み立てます。
 
 ```sh
 cd QrTextScan
 ./build-manual.sh
-# 成果物: QrTextScan_v<バージョン>.apk (固定鍵で署名、鍵は ~/workspace/signing/ にある場合)
+# 成果物: QrTextScan_v<バージョン>.apk (固定鍵があればそれで、無ければ debug 鍵で署名)
 ```
 
-ビルド環境: OpenJDK 17.0.21.1、Gradle 8.11、
+ビルド環境: OpenJDK 17、Gradle 8.11、
 Android Gradle Plugin 8.7.2、Android SDK (platforms;android-35、
-build-tools;35.0.0)。手元配布の APK は上記の代替スクリプトで作成しています
-(Gradle 経由は VM のプロキシ問題で依存取得に失敗するため)。
+build-tools;35.0.0)。
 
 ## 検証について
 
@@ -101,9 +100,9 @@ build-tools;35.0.0)。手元配布の APK は上記の代替スクリプトで�
   JVM 上でテスト済み。
 - 実機確認済み (2026-12-15): テストシートの6種 (URL、日本語、
   白黒反転、JANバーコード、連絡先vCard、Wi-Fiダミー) がすべて
-  カメラで読み取れることを本人が確認。
+  カメラで読み取れることを実機で確認。
 - クイック設定タイルも実機確認済み (2026-12-15): タイルへの追加と
-  タップでの起動を本人が確認。
+  タップでの起動を実機で確認。
 
 ## ソース構成
 
@@ -123,5 +122,6 @@ build-tools;35.0.0)。手元配布の APK は上記の代替スクリプトで�
 
 ## ライセンス
 
+このアプリは MIT License です。詳細は [LICENSE](LICENSE) を参照してください。
 ZXing は Apache License 2.0 です。
 https://github.com/zxing/zxing

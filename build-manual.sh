@@ -3,7 +3,7 @@
 #
 # 通常は ./gradlew assembleDebug でビルドできる。このスクリプトは、
 # Java の HTTP クライアントがプロキシ経由で依存を取得できない環境
-# (みおの VM など) 向けの代替手段。依存は ZXing core の jar 1つだけ
+# 向けの代替手段。依存は ZXing core の jar 1つだけ
 # なので、curl で取得して SHA-1 を照合してから使う。
 #
 # 用語ガイド:
@@ -12,7 +12,7 @@
 # - d8: Java の .class ファイルを Android 用の classes.dex に変換する
 #   ツール (デシュガー = 新しい Java 構文の互換変換も行う)。
 # - zipalign: APK 内のファイル配置を揃えて読み込みを速くするツール。
-# - apksigner: APK に署名するツール。ここでは debug 署名を使う。
+# - apksigner: APK に署名するツール。固定鍵があればそれを、無ければ debug 鍵を使う。
 #
 # 前提:
 # - Android SDK (platforms;android-35、build-tools;35.0.0) が
@@ -20,7 +20,7 @@
 # - JDK 17 が JAVA_HOME か ~/tools/jdk17 か PATH のどれかで使えること。
 # - curl と zip コマンドがあること。
 #
-# 成果物: QrTextScan_v<バージョン>.apk (プロジェクト直下、debug 署名)
+# 成果物: QrTextScan_v<バージョン>.apk (プロジェクト直下)
 
 set -eu
 
@@ -125,7 +125,7 @@ cp "$work_dir/unsigned.apk" "$work_dir/with-dex.apk"
     "$work_dir/with-dex.apk" "$work_dir/aligned.apk"
 
 # --- 署名する ---
-# 固定の署名鍵 (~/workspace/signing/) があればそれを使う。
+# 作者環境の固定の署名鍵があればそれを使う。
 # GitHub Actions 側も Secrets 経由で同じ鍵を使うので、どちらの
 # 経路でビルドした APK でも更新インストールできる。
 # 鍵が無い環境では標準の debug 鍵を作って署名する。
